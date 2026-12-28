@@ -6,6 +6,7 @@
 //  Copyright © 2021 ensan. All rights reserved.
 //
 
+import CoreGraphics
 import Foundation
 import SwiftUI
 
@@ -129,7 +130,10 @@ extension ThemeColor: Codable, Equatable {
 extension Color: Codable {
     enum EncodeError: Error {
         case dynamicColor(Color)
+        case unsupportedColorSpace(Color)
     }
+
+    private static let themeColorSpace = CGColorSpace(name: CGColorSpace.extendedDisplayP3)!
 
     enum CodingKeys: String, CodingKey {
         case red
@@ -144,13 +148,21 @@ extension Color: Codable {
         let green = try values.decode(Double.self, forKey: .green)
         let blue = try values.decode(Double.self, forKey: .blue)
         let opacity = try values.decode(Double.self, forKey: .opacity)
-        self.init(.displayP3, red: red, green: green, blue: blue, opacity: opacity)
+        guard let color = CGColor(colorSpace: Self.themeColorSpace, components: [red, green, blue, opacity]) else {
+            throw DecodingError.dataCorruptedError(forKey: .red, in: values, debugDescription: "Invalid Display P3 color")
+        }
+        self.init(cgColor: color)
     }
 
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
-        guard let rgba = self.cgColor?.components else {
+        guard let cgColor = self.cgColor else {
             throw EncodeError.dynamicColor(self)
+        }
+        // 既存のテーマ形式ではRGB値をDisplay P3として読み込む。
+        guard let rgba = cgColor.converted(to: Self.themeColorSpace, intent: .defaultIntent, options: nil)?.components,
+              rgba.count == 4 else {
+            throw EncodeError.unsupportedColorSpace(self)
         }
         try container.encode(rgba[0], forKey: .red)
         try container.encode(rgba[1], forKey: .green)

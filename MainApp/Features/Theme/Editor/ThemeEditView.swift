@@ -19,48 +19,20 @@ private struct ThemeColorTranslator: Intertranslator {
     typealias First = AzooKeyTheme.ColorData
     typealias Second = Color
 
+    var minimumOpacity: CGFloat? = nil
+
     func convert(_ first: AzooKeyTheme.ColorData) -> Color {
         first.color
     }
 
     func convert(_ second: Color) -> AzooKeyTheme.ColorData {
-        .color(second)
-    }
-}
-
-private struct ThemeSpecialKeyColorTranslator: Intertranslator {
-    typealias First = AzooKeyTheme.ColorData
-    typealias Second = Color
-
-    func convert(_ first: AzooKeyTheme.ColorData) -> Color {
-        ThemeColorTranslator().convert(first)
-    }
-
-    func convert(_ second: Color) -> AzooKeyTheme.ColorData {
-        if let keyColor = ColorTools.rgba(second, process: {r, g, b, opacity in
-            Color(.displayP3, red: r, green: g, blue: b, opacity: max(0.001, opacity))
-        }) {
-            return .color(keyColor)
+        guard let minimumOpacity,
+              let cgColor = second.cgColor,
+              cgColor.alpha < minimumOpacity,
+              let adjusted = cgColor.copy(alpha: minimumOpacity) else {
+            return .color(second)
         }
-        return .color(second)
-    }
-}
-
-private struct ThemeNormalKeyColorTranslator: Intertranslator {
-    typealias First = AzooKeyTheme.ColorData
-    typealias Second = Color
-
-    func convert(_ first: AzooKeyTheme.ColorData) -> Color {
-        ThemeColorTranslator().convert(first)
-    }
-
-    func convert(_ second: Color) -> AzooKeyTheme.ColorData {
-        if let keyColor = ColorTools.rgba(second, process: {r, g, b, opacity in
-            Color(.displayP3, red: r, green: g, blue: b, opacity: max(0.001, opacity))
-        }) {
-            return .color(keyColor)
-        }
-        return .color(second)
+        return .color(Color(cgColor: adjusted))
     }
 }
 
@@ -97,8 +69,7 @@ struct ThemeEditView: CancelableEditor {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     private let colorConverter = ThemeColorTranslator()
-    private let normalColorConverter = ThemeNormalKeyColorTranslator()
-    private let specialColorConverter = ThemeSpecialKeyColorTranslator()
+    private let keyColorConverter = ThemeColorTranslator(minimumOpacity: 0.001)
 
     private enum ViewType {
         case editor
@@ -169,8 +140,8 @@ struct ThemeEditView: CancelableEditor {
 
                     Section(header: Text("キー")) {
                         ColorPicker("キーの文字の色", selection: $theme.textColor.converted(colorConverter))
-                        ColorPicker("通常キーの背景色", selection: $theme.normalKeyFillColor.converted(normalColorConverter))
-                        ColorPicker("特殊キーの背景色", selection: $theme.specialKeyFillColor.converted(specialColorConverter))
+                        ColorPicker("通常キーの背景色", selection: $theme.normalKeyFillColor.converted(keyColorConverter))
+                        ColorPicker("特殊キーの背景色", selection: $theme.specialKeyFillColor.converted(keyColorConverter))
                         ColorPicker("枠線の色", selection: $theme.borderColor.converted(colorConverter))
                         HStack {
                             Text("枠線の太さ")
