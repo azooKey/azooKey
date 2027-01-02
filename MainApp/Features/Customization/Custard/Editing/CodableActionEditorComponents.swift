@@ -361,7 +361,7 @@ struct ActionPairItemEditor: View {
             .buttonStyle(.borderless)
             ScrollView(.horizontal) {
                 HStack {
-                    ForEach(value, id: \.self) { item in
+                    ForEach(value.sorted { $0.first < $1.first }, id: \.self) { item in
                         ActionListItemView {
                             value.removeAll { $0 == item }
                         } leftLabel: {
